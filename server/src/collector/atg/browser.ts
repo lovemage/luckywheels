@@ -11,14 +11,16 @@ export const ATG_GAME_STORE = '54';
 export interface AtgGame {
   code: string;
   name: string;
-  resourceId: string;
+  /** 大廳卡片圖片的 alt（遊戲名稱）。不用圖片網址裡的資源 ID：ATG 每次改版（多在週二維護後）都會換 */
+  lobbyAlt: RegExp;
   gameType: string;
 }
 
 export const GOLDEN_SETH: AtgGame = {
   code: 'golden-seth',
   name: '戰神賽特 II',
-  resourceId: 'a1acbb1bed9db67c5884066b0fd48a2112e01ca0',
+  // 目前是「戰神賽特2覺醒之力」；大廳另有一代「戰神賽特」，必須帶 2／II 才算
+  lobbyAlt: /^\s*戰神賽特\s*(2|II|Ⅱ)/,
   gameType: 'slot-erase-any-times-2',
 };
 
@@ -273,9 +275,11 @@ async function enterGame(context: BrowserContext, creds: Credentials, game: AtgG
   ]).catch(() => null);
   if (!lobbyPage) throw new CollectorError('ENTER_GAME_FAILED', '未導向 ATG 大廳');
 
-  // 大廳（Vue 頁面）：依卡片圖片網址中的資源 ID 找到該遊戲，按它的「開始遊戲」。
+  // 大廳（Vue 頁面）：依卡片圖片的 alt（遊戲名稱）找到該遊戲，按它的「開始遊戲」。
   // 遊戲用的 token 由大廳發出，大廳網址上的 t= 不能直接開遊戲（會出現「找不到 Token 資料」）。
-  const startButton = lobbyPage.locator(`.card:has(img[src*="/egames/${game.resourceId}/"]) button`, { hasText: '開始遊戲' });
+  const startButton = lobbyPage
+    .locator('.card', { has: lobbyPage.getByAltText(game.lobbyAlt) })
+    .locator('button', { hasText: '開始遊戲' });
   try {
     await startButton.first().waitFor({ state: 'attached', timeout: 30_000 });
   } catch {
@@ -293,6 +297,10 @@ async function enterGame(context: BrowserContext, creds: Credentials, game: AtgG
   if (!gamePage) {
     await saveDebug(lobbyPage, 'game-not-opened');
     throw new CollectorError('ENTER_GAME_FAILED', `無法開啟遊戲 ${game.name}`);
+  }
+  // 網址的 gn 是固定的遊戲代碼，用來確認沒有開到別款遊戲（避免把別款的機台寫進 DB）
+  if (new URL(gamePage.url()).searchParams.get('gn') !== game.code) {
+    throw new CollectorError('ENTER_GAME_FAILED', `開啟的遊戲不是 ${game.name}`);
   }
 
   const ready = await waitFor(async () => {
