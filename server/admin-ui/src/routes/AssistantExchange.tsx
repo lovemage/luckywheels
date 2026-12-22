@@ -23,6 +23,13 @@ const RECORDS_KEY = ['admin', 'assistant', 'exchange', 'records'] as const;
 const TIME_FORMAT = new Intl.DateTimeFormat('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
 const fmtTime = (iso: string | null) => (iso ? TIME_FORMAT.format(new Date(iso)) : '—');
 
+/** 原到期：首次兌換沒有原期限；原期限在兌換當下已過期時，新期限是從兌換時起算，不顯示舊日期以免被看成一段區間 */
+function fmtExpiresBefore(expiresBefore: string | null, createdAt: string) {
+  if (!expiresBefore) return '首次兌換';
+  if (new Date(expiresBefore) <= new Date(createdAt)) return '已過期，從兌換時起算';
+  return fmtTime(expiresBefore);
+}
+
 /** 與伺服器 planLabel 相同的規則，只用於編輯中的即時預覽 */
 function previewLabel(points: number, hours: number) {
   if (!Number.isInteger(points) || !Number.isInteger(hours) || points < 1 || hours < 1) return '—';
@@ -65,7 +72,8 @@ export function AssistantExchange() {
                   <th>類型</th>
                   <th className="is-numeric">積分</th>
                   <th className="is-numeric">時數</th>
-                  <th>到期時間</th>
+                  <th>原到期</th>
+                  <th>新到期</th>
                   <th>備註</th>
                 </tr>
               </thead>
@@ -77,13 +85,14 @@ export function AssistantExchange() {
                     <td>{r.kind === 'points_to_time' ? '會員兌換' : `人工調整（${r.adminAccount ?? '—'}）`}</td>
                     <td className="is-numeric">{r.kind === 'points_to_time' ? `−${r.pointsSpent}（剩 ${r.pointsAfter}）` : '—'}</td>
                     <td className="is-numeric">{r.hours > 0 ? `+${r.hours}` : r.hours} 小時</td>
-                    <td>{fmtTime(r.expiresBefore)} → {fmtTime(r.expiresAfter)}</td>
+                    <td>{fmtExpiresBefore(r.expiresBefore, r.createdAt)}</td>
+                    <td>{fmtTime(r.expiresAfter)}</td>
                     <td className="is-wrap">{r.note ?? '—'}</td>
                   </tr>
                 ))}
                 {records.data?.items.length === 0 && (
                   <tr>
-                    <td colSpan={7}>尚無兌換紀錄</td>
+                    <td colSpan={8}>尚無兌換紀錄</td>
                   </tr>
                 )}
               </tbody>
