@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { fetchAdminMe, type AdminNavKey } from '../api/me.js';
 import { fetchUsers } from '../api/users.js';
@@ -26,6 +26,9 @@ const L = {
   recommend: { to: '/assistant/recommend', label: '推薦與訊號', shortLabel: '推薦', nav: 'assistant' },
   exchange: { to: '/assistant/exchange', label: '兌換管理', shortLabel: '兌換', nav: 'exchange' },
 } satisfies Record<string, SidebarLink>;
+
+/** 只給主帳號；手機版點頂端標題進入 */
+const DASHBOARD: SidebarLink = { to: '/', label: '儀表板', shortLabel: '儀表板', nav: 'system', end: true };
 
 /** 桌機側欄：輪盤與數據助手分成兩區 */
 const SECTIONS: { title: string; links: SidebarLink[] }[] = [
@@ -84,7 +87,7 @@ export function AppShell() {
       <header className="admin-topbar">
         <div className="admin-brand">
           <p className="admin-eyebrow">Admin Console</p>
-          <h1>Lucky Wheels 管理後台</h1>
+          <h1><Link to="/" className="admin-brand-link">Lucky Wheels 管理後台</Link></h1>
         </div>
         <div className="admin-search">
           <MemberSearch />
@@ -92,6 +95,13 @@ export function AppShell() {
       </header>
       <div className="admin-layout">
         <nav className="admin-nav" aria-label="管理後台導覽">
+          {me.data?.isMain && (
+            <ul>
+              <li>
+                <SideLink link={DASHBOARD} count={0} />
+              </li>
+            </ul>
+          )}
           {sections.map((s) => (
             <div key={s.title} className="admin-nav-section">
               <p className="admin-nav-section-title">{s.title}</p>
